@@ -1,0 +1,12 @@
+{
+  "name": "Sithirai - Tamil Calendar",
+  "description": "Offline-ready Tamil Panchangam, daily Rasi Palan, festivals, home screen widgets, auspicious timing alerts, and end-to-end encrypted cross-device profiles.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

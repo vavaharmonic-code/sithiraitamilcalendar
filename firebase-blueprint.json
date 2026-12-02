@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "EncryptedUserProfile": {
+      "title": "Encrypted User Profile",
+      "description": "End-to-end encrypted user profile, birth chart metadata, Rasi preferences, and notification settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "encryptionVersion": {
+          "type": "string",
+          "description": "Client-side encryption algorithm version identifier.",
+          "enum": ["AES-GCM-256-v1"]
+        },
+        "keySalt": {
+          "type": "string",
+          "description": "Base64-encoded PBKDF2 salt for key derivation.",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "iv": {
+          "type": "string",
+          "description": "Base64-encoded 96-bit initialization vector for the encrypted profile payload.",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "ciphertext": {
+          "type": "string",
+          "description": "Base64-encoded AES-GCM ciphertext of the user profile JSON.",
+          "minLength": 16,
+          "maxLength": 65536
+        },
+        "keyCheckIv": {
+          "type": "string",
+          "description": "Base64-encoded IV for passphrase verification token.",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "keyCheckCipher": {
+          "type": "string",
+          "description": "Base64-encoded ciphertext verifying the decryption passphrase.",
+          "minLength": 16,
+          "maxLength": 256
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the encrypted profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the encrypted profile was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "encryptionVersion",
+        "keySalt",
+        "iv",
+        "ciphertext",
+        "keyCheckIv",
+        "keyCheckCipher",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EncryptedReminder": {
+      "title": "Encrypted Auspicious Reminder",
+      "description": "End-to-end encrypted personal festival, vratham, or auspicious timing reminder.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reminder owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetDate": {
+          "type": "string",
+          "description": "Gregorian calendar date key (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "iv": {
+          "type": "string",
+          "description": "Base64-encoded initialization vector for the encrypted reminder.",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "ciphertext": {
+          "type": "string",
+          "description": "Base64-encoded AES-GCM ciphertext of the reminder payload.",
+          "minLength": 16,
+          "maxLength": 16384
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the reminder was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the reminder was updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "targetDate",
+        "iv",
+        "ciphertext",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppStats": {
+      "title": "Public App Install and User Counter",
+      "description": "Non-PII live aggregate count of installed devices and active app users.",
+      "type": "object",
+      "properties": {
+        "totalUsers": {
+          "type": "integer",
+          "description": "Total unique devices/browsers using the app."
+        },
+        "installedCount": {
+          "type": "integer",
+          "description": "Total PWA installations on user devices."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest counter update."
+        }
+      },
+      "required": ["totalUsers", "installedCount", "updatedAt"]
+    },
+    "AppInstallRecord": {
+      "title": "Anonymous Device Install Marker",
+      "description": "Non-PII device installation status marker keyed by random client UUID.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "description": "Client-generated random identifier (no PII).",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["android", "ios", "desktop"]
+        },
+        "isInstalled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["deviceId", "platform", "isInstalled", "createdAt", "updatedAt"]
+    },
+    "LiveSession": {
+      "title": "Anonymous Live Session Presence",
+      "description": "Non-PII ephemeral presence heartbeat tracking currently active browser or PWA windows.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Per-window random session identifier (no PII).",
+          "minLength": 12,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["android", "ios", "desktop"]
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sessionId", "platform", "isActive", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/EncryptedUserProfile" },
+      "description": "Stores each authenticated user's end-to-end encrypted profile and astrology preferences."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/EncryptedReminder" },
+      "description": "Stores end-to-end encrypted auspicious timing and festival reminders owned by the user."
+    },
+    "/appStats/{statId}": {
+      "schema": { "$ref": "#/entities/AppStats" },
+      "description": "Public aggregate app usage and home-screen install counter."
+    },
+    "/appInstalls/{installId}": {
+      "schema": { "$ref": "#/entities/AppInstallRecord" },
+      "description": "Non-PII device install state markers preventing duplicate count increments."
+    },
+    "/liveSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/LiveSession" },
+      "description": "Ephemeral non-PII active session heartbeats for accurate live user count."
+    }
+  }
+}

@@ -1,0 +1,74 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
+
+  html {
+    font-size: calc(100% + 2pt);
+    font-family: "Plus Jakarta Sans", "Noto Sans Tamil", system-ui, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+
+  .font-mono-tabular {
+    font-family: "JetBrains Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Hide native scrollbar for native-feel mobile horizontal carousels */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Custom sleek scrollbar matching the Tamil Panchangam modal */
+.panchangam-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 5px;
+}
+.panchangam-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.panchangam-scroll::-webkit-scrollbar-thumb {
+  background: rgba(168, 162, 158, 0.35);
+  border-radius: 9999px;
+}
+.dark .panchangam-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.low-bandwidth * {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+}

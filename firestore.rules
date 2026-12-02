@@ -1,0 +1,271 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isParentProfileOwner(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidEncryptedUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'encryptionVersion',
+        'keySalt',
+        'iv',
+        'ciphertext',
+        'keyCheckIv',
+        'keyCheckCipher',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'encryptionVersion',
+        'keySalt',
+        'iv',
+        'ciphertext',
+        'keyCheckIv',
+        'keyCheckCipher',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.ownerId is string &&
+      data.ownerId == userId &&
+      data.ownerId == request.auth.uid &&
+      isValidId(data.ownerId) &&
+      data.encryptionVersion is string &&
+      data.encryptionVersion == 'AES-GCM-256-v1' &&
+      data.keySalt is string &&
+      data.keySalt.size() >= 8 &&
+      data.keySalt.size() <= 128 &&
+      data.iv is string &&
+      data.iv.size() >= 8 &&
+      data.iv.size() <= 64 &&
+      data.ciphertext is string &&
+      data.ciphertext.size() >= 16 &&
+      data.ciphertext.size() <= 65536 &&
+      data.keyCheckIv is string &&
+      data.keyCheckIv.size() >= 8 &&
+      data.keyCheckIv.size() <= 64 &&
+      data.keyCheckCipher is string &&
+      data.keyCheckCipher.size() >= 16 &&
+      data.keyCheckCipher.size() <= 256 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidEncryptedReminder(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'targetDate',
+        'iv',
+        'ciphertext',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'targetDate',
+        'iv',
+        'ciphertext',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.ownerId is string &&
+      data.ownerId == userId &&
+      data.ownerId == request.auth.uid &&
+      isValidId(data.ownerId) &&
+      data.targetDate is string &&
+      data.targetDate.size() == 10 &&
+      data.targetDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.iv is string &&
+      data.iv.size() >= 8 &&
+      data.iv.size() <= 64 &&
+      data.ciphertext is string &&
+      data.ciphertext.size() >= 16 &&
+      data.ciphertext.size() <= 16384 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAppStats(data) {
+      return data.keys().hasAll(['totalUsers', 'installedCount', 'updatedAt']) &&
+        data.keys().hasOnly(['totalUsers', 'installedCount', 'updatedAt']) &&
+        data.totalUsers is int &&
+        data.totalUsers >= 0 &&
+        data.totalUsers <= 100000000 &&
+        data.installedCount is int &&
+        data.installedCount >= 0 &&
+        data.installedCount <= 100000000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppInstallRecord(data, installId) {
+      return data.keys().hasAll(['deviceId', 'platform', 'isInstalled', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['deviceId', 'platform', 'isInstalled', 'createdAt', 'updatedAt']) &&
+        data.deviceId is string &&
+        data.deviceId == installId &&
+        data.deviceId.size() >= 8 &&
+        data.deviceId.size() <= 64 &&
+        data.deviceId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.platform is string &&
+        data.platform in ['android', 'ios', 'desktop'] &&
+        data.isInstalled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLiveSession(data, sessionId) {
+      return data.keys().hasAll(['sessionId', 'platform', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['sessionId', 'platform', 'isActive', 'updatedAt']) &&
+        data.sessionId is string &&
+        data.sessionId == sessionId &&
+        data.sessionId.size() >= 12 &&
+        data.sessionId.size() <= 64 &&
+        data.sessionId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.platform is string &&
+        data.platform in ['android', 'ios', 'desktop'] &&
+        data.isActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidEncryptedUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidEncryptedUserProfile(incoming(), userId) &&
+        isOwner(userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['iv', 'ciphertext', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['keySalt', 'iv', 'ciphertext', 'keyCheckIv', 'keyCheckCipher', 'updatedAt'])
+        );
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /reminders/{reminderId} {
+        allow get: if isValidId(userId) &&
+          isValidId(reminderId) &&
+          isOwner(userId) &&
+          isParentProfileOwner(userId);
+        allow list: if isVerifiedUser() &&
+          resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(reminderId) &&
+          isValidEncryptedReminder(incoming(), userId) &&
+          isParentProfileOwner(userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(reminderId) &&
+          isValidEncryptedReminder(incoming(), userId) &&
+          isOwner(userId) &&
+          isParentProfileOwner(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['targetDate', 'iv', 'ciphertext', 'updatedAt']);
+        allow delete: if isValidId(userId) &&
+          isValidId(reminderId) &&
+          isOwner(userId) &&
+          isParentProfileOwner(userId);
+      }
+    }
+
+    match /appStats/{statId} {
+      allow get: if isValidId(statId) && statId == 'global';
+      allow list: if false;
+      allow create: if isValidId(statId) &&
+        statId == 'global' &&
+        isValidAppStats(incoming()) &&
+        incoming().totalUsers == 1 &&
+        (incoming().installedCount == 0 || incoming().installedCount == 1) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(statId) &&
+        statId == 'global' &&
+        isValidAppStats(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['totalUsers', 'installedCount', 'updatedAt']) &&
+        incoming().totalUsers >= existing().totalUsers &&
+        incoming().totalUsers <= existing().totalUsers + 1 &&
+        incoming().installedCount >= existing().installedCount &&
+        incoming().installedCount <= existing().installedCount + 1 &&
+        (incoming().totalUsers > existing().totalUsers || incoming().installedCount > existing().installedCount);
+      allow delete: if false;
+    }
+
+    match /appInstalls/{installId} {
+      allow get: if isValidId(installId) && installId.size() >= 8 && installId.size() <= 64;
+      allow list: if false;
+      allow create: if isValidId(installId) &&
+        isValidAppInstallRecord(incoming(), installId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(installId) &&
+        isValidAppInstallRecord(incoming(), installId) &&
+        incoming().deviceId == existing().deviceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().isInstalled == false &&
+        incoming().isInstalled == true &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isInstalled', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /liveSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && sessionId.size() >= 12 && sessionId.size() <= 64;
+      allow list: if resource.data.isActive == true;
+      allow create: if isValidId(sessionId) &&
+        isValidLiveSession(incoming(), sessionId) &&
+        incoming().isActive == true &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(sessionId) &&
+        isValidLiveSession(incoming(), sessionId) &&
+        incoming().sessionId == existing().sessionId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['platform', 'isActive', 'updatedAt']);
+      allow delete: if isValidId(sessionId) &&
+        sessionId.size() >= 12 &&
+        sessionId.size() <= 64 &&
+        (existing().isActive == false || existing().updatedAt < request.time - duration.value(2, 'm'));
+    }
+  }
+}
