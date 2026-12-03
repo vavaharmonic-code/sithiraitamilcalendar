@@ -622,6 +622,14 @@ export default function App() {
 
   const selectTab = (tabId: AppTab) => {
     setActiveTab(tabId);
+    if (window.scrollY > 40) {
+      window.requestAnimationFrame(() => {
+        window.scrollTo({
+          top: 0,
+          behavior: profile.lowBandwidthMode ? 'auto' : 'smooth',
+        });
+      });
+    }
   };
 
   const handleMobileBottomNav = (tabId: AppTab) => {
@@ -700,8 +708,10 @@ export default function App() {
         }`}
       >
 
-      {/* Compact Sticky Top App Bar */}
-      <header className="sticky top-0 z-30 w-full border-b border-stone-200 dark:border-white/15 bg-[#F9F8F6]/95 dark:bg-[#0B0907]/95 backdrop-blur-md">
+      {/* Sticky Top Shell: App Bar + Maroon Scrollable Menu Boxes (Sticky on Desktop, Tablet & Mobile) */}
+      <div className="sticky top-0 z-30 w-full bg-[#F9F8F6]/95 dark:bg-[#0B0907]/95 backdrop-blur-md">
+      {/* Compact Top App Bar */}
+      <header className="w-full border-b border-stone-200 dark:border-white/15">
         <div className={`${containerMaxWidth} mx-auto px-2.5 sm:px-6 h-[72px] sm:h-[84px] flex items-center justify-between gap-2 sm:gap-4`}>
           <button
             type="button"
@@ -739,7 +749,7 @@ export default function App() {
       </header>
 
       {/* Top Menu Band (Maroon Theme with Horizontally Swipeable Rounded-Corner Square Tiles) */}
-      <div className={`${containerMaxWidth} w-full mx-auto px-2 sm:px-6 pt-3`}>
+      <div className={`${containerMaxWidth} w-full mx-auto px-2 sm:px-6 pt-2 pb-2 sm:pt-2.5 sm:pb-2.5`}>
         <div className="rounded-2xl bg-[#6B0F1A] text-[#FFF8F0] shadow-lg px-2.5 pt-2 pb-2 sm:px-4 sm:pt-2.5 sm:pb-2.5 transition-all duration-200">
           {/* Horizontally Scrollable Rounded-Corner Square Boxes (scrolls right-to-left on mobile) */}
           <nav
@@ -964,9 +974,10 @@ export default function App() {
           </div>
         </div>
       </div>
+      </div>
 
       {/* Main Content */}
-      <main className={`${containerMaxWidth} w-full mx-auto px-2 sm:px-6 py-3.5 sm:py-5 flex-1 min-w-0`}>
+      <main className={`${containerMaxWidth} w-full mx-auto px-2 sm:px-6 pt-1.5 pb-4 sm:pt-2.5 sm:pb-5 flex-1 min-w-0`}>
         {/* Persistent Compact Bakthi Audio Mini-Bar when listening on another section */}
         {activeTab !== 'bakthi-paadal' && bakthiPlayback?.song && (
           <div className="mb-3 rounded-2xl bg-[#171411] text-[#F8F4EE] dark:bg-white dark:text-[#14110E] shadow-md px-3 py-2 flex items-center justify-between gap-2 min-w-0">
