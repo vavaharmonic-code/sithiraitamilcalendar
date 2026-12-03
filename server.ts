@@ -356,7 +356,7 @@ async function generateWithRetry<T>(fn: () => Promise<T>, maxRetries = 3): Promi
   throw lastError;
 }
 
-async function startServer() {
+export function createApiApp(): express.Express {
   const app = express();
   app.use(express.json({ limit: '20mb' }));
 
@@ -1459,7 +1459,7 @@ Instructions:
             config: {
               systemInstruction:
                 'You are a concise South Indian Tamil Panchangam Scholar. Return compact JSON with ONLY notable festival days (never contradict the verified Lahiri dates).',
-              thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
               responseMimeType: 'application/json',
               responseSchema: sparseEnrichSchema,
             },
@@ -1827,6 +1827,16 @@ Instructions:
     }
   );
 
+  // Return JSON 404 for unknown /api/* endpoints instead of falling through to SPA HTML
+  app.all('/api/*', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  return app;
+}
+
+async function startServer() {
+  const app = createApiApp();
   const httpServer = createHttpServer(app);
 
   if (!IS_PROD) {
@@ -1855,7 +1865,9 @@ Instructions:
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
