@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { ArrowUp, Loader2, Pause, Play, SkipForward, X } from 'lucide-react';
 import { motion, MotionConfig } from 'motion/react';
@@ -8,6 +8,11 @@ import { BakthiPaadalView } from './components/BakthiPaadalView';
 import { CreateJathagamView } from './components/CreateJathagamView';
 import { CreatePanchangamModal } from './components/CreatePanchangamModal';
 import { CurrencyConverterView } from './components/CurrencyConverterView';
+import {
+  DEVELOPER_PHOTO_DRIVE_FALLBACK,
+  DEVELOPER_PHOTO_LOCAL,
+  DeveloperView,
+} from './components/DeveloperView';
 import { DailyPanchangamModal } from './components/DailyPanchangamModal';
 import { DateScheduleModal } from './components/DateScheduleModal';
 import { GoldSilverPriceView } from './components/GoldSilverPriceView';
@@ -620,8 +625,40 @@ export default function App() {
       ? 'max-w-4xl'
       : 'max-w-7xl';
 
+  const topNavRef = useRef<HTMLElement | null>(null);
+  const topNavTileRefs = useRef<Partial<Record<AppTab, HTMLButtonElement | null>>>({});
+
+  const scrollTopNavToTab = useCallback(
+    (tabId: AppTab) => {
+      window.requestAnimationFrame(() => {
+        const nav = topNavRef.current;
+        const tile = topNavTileRefs.current[tabId];
+        if (!nav || !tile) return;
+        const navRect = nav.getBoundingClientRect();
+        const tileRect = tile.getBoundingClientRect();
+        const tileCenterRelative =
+          tileRect.left - navRect.left + nav.scrollLeft + tileRect.width / 2;
+        const maxScrollLeft = Math.max(0, nav.scrollWidth - nav.clientWidth);
+        const targetLeft = Math.min(
+          maxScrollLeft,
+          Math.max(0, tileCenterRelative - nav.clientWidth / 2)
+        );
+        nav.scrollTo({
+          left: targetLeft,
+          behavior: profile.lowBandwidthMode ? 'auto' : 'smooth',
+        });
+      });
+    },
+    [profile.lowBandwidthMode]
+  );
+
+  useEffect(() => {
+    scrollTopNavToTab(activeTab);
+  }, [activeTab, scrollTopNavToTab]);
+
   const selectTab = (tabId: AppTab) => {
     setActiveTab(tabId);
+    scrollTopNavToTab(tabId);
     if (window.scrollY > 40) {
       window.requestAnimationFrame(() => {
         window.scrollTo({
@@ -633,7 +670,9 @@ export default function App() {
   };
 
   const handleMobileBottomNav = (tabId: AppTab) => {
+    triggerHaptic('light');
     selectTab(tabId);
+    scrollTopNavToTab(tabId);
     window.requestAnimationFrame(() => {
       window.scrollTo({
         top: 0,
@@ -753,7 +792,8 @@ export default function App() {
         <div className="rounded-2xl bg-[#6B0F1A] text-[#FFF8F0] shadow-lg px-2.5 pt-2 pb-2 sm:px-4 sm:pt-2.5 sm:pb-2.5 transition-all duration-200">
           {/* Horizontally Scrollable Rounded-Corner Square Boxes (scrolls right-to-left on mobile) */}
           <nav
-            className="-mx-2.5 px-2.5 sm:mx-0 sm:px-0 flex flex-nowrap items-stretch gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory touch-pan-x scroll-smooth pt-1.5 pb-2"
+            ref={topNavRef}
+            className="-mx-2.5 px-2.5 sm:mx-0 sm:px-0 flex flex-nowrap items-stretch gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar snap-x snap-proximity touch-pan-x scroll-smooth pt-1.5 pb-2"
             aria-label={t('முதன்மை வழிசெலுத்தல்', 'Primary navigation')}
           >
             {[
@@ -848,6 +888,26 @@ export default function App() {
                 isActive: activeTab === 'currency',
                 onClick: () => selectTab('currency'),
               },
+              {
+                key: 'developer',
+                label: t('உருவாக்குநர்', 'Developer'),
+                icon: (
+                  <img
+                    src={DEVELOPER_PHOTO_LOCAL}
+                    alt={t('உருவாக்குநர்', 'Developer')}
+                    width={28}
+                    height={28}
+                    onError={(e) => {
+                      if (e.currentTarget.src !== DEVELOPER_PHOTO_DRIVE_FALLBACK) {
+                        e.currentTarget.src = DEVELOPER_PHOTO_DRIVE_FALLBACK;
+                      }
+                    }}
+                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover shadow-xs"
+                  />
+                ),
+                isActive: activeTab === 'developer',
+                onClick: () => selectTab('developer'),
+              },
             ].map((tile) => {
               const sizeClass =
                 effectiveDeviceView === 'android-phone'
@@ -856,15 +916,14 @@ export default function App() {
               return (
                 <button
                   key={tile.key}
+                  ref={(el) => {
+                    topNavTileRefs.current[tile.key as AppTab] = el;
+                  }}
                   type="button"
-                  onClick={(e) => {
+                  aria-current={tile.isActive ? 'page' : undefined}
+                  onClick={() => {
                     triggerHaptic('light');
                     tile.onClick();
-                    e.currentTarget.scrollIntoView({
-                      behavior: profile.lowBandwidthMode ? 'auto' : 'smooth',
-                      inline: 'center',
-                      block: 'nearest',
-                    });
                   }}
                   className={`${sizeClass} shrink-0 snap-start rounded-2xl px-1.5 py-2 flex flex-col items-center justify-center gap-1.5 text-center transition-all duration-200 active:scale-95 hover:-translate-y-0.5 cursor-pointer ${
                     tile.isActive
@@ -1182,6 +1241,13 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'developer' && (
+          <DeveloperView
+            deviceView={effectiveDeviceView}
+            onToast={showToast}
+          />
+        )}
+
         {activeTab === 'profile' && (
           <ProfileVaultView
             user={user}
@@ -1201,9 +1267,28 @@ export default function App() {
       <footer className={`${containerMaxWidth} w-full mx-auto px-2 sm:px-6 pb-4`}>
         <div className="rounded-2xl bg-[#171411] text-[#F8F4EE] dark:bg-white dark:text-[#14110E] shadow-md px-4 py-5 sm:px-6 sm:py-6 text-center space-y-3 transition-all duration-200 hover:shadow-xl">
           <div className="space-y-1">
-            <p className="text-xs sm:text-sm font-bold text-[#F59E0B] dark:text-amber-700">
-              Developed by G. Sakthivel
-            </p>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                selectTab('developer');
+              }}
+              className="inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-bold text-[#F59E0B] dark:text-amber-700 hover:underline cursor-pointer"
+            >
+              <img
+                src={DEVELOPER_PHOTO_LOCAL}
+                alt="G. Sakthivel"
+                width={22}
+                height={22}
+                onError={(e) => {
+                  if (e.currentTarget.src !== DEVELOPER_PHOTO_DRIVE_FALLBACK) {
+                    e.currentTarget.src = DEVELOPER_PHOTO_DRIVE_FALLBACK;
+                  }
+                }}
+                className="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover"
+              />
+              <span>Developed by G. Sakthivel</span>
+            </button>
             <p className="text-xs text-[#DCD4CA] dark:text-stone-700">
               <a
                 href="tel:+918939285768"

@@ -12,6 +12,7 @@ export type AppTab =
   | 'alaveedu'
   | 'gold'
   | 'currency'
+  | 'developer'
   | 'widget'
   | 'profile';
 

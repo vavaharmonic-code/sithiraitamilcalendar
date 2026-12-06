@@ -327,6 +327,8 @@ const MAX_DISK_CACHE_FILES = 50;
 const MAX_DISK_CACHE_BYTES = 180 * 1024 * 1024;
 const MAX_CONCURRENT_LIVE_STREAMS = 6;
 const TRANSCODE_TIMEOUT_MS = 120 * 1000;
+// Keep every direct-proxied audio chunk well below Vercel Serverless's 4.5 MB response payload cap
+const MAX_PROXY_CHUNK_BYTES = 1536 * 1024; // 1.5 MB per HTTP 206 chunk
 const MAX_GOD_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_GOD_IMAGE_CACHE_ENTRIES = 16;
 
@@ -1041,6 +1043,33 @@ function ensureCompressedAudioFile(
   return jobPromise;
 }
 
+function buildClampedRangeHeader(rawRange: string | undefined): string {
+  const defaultRange = `bytes=0-${MAX_PROXY_CHUNK_BYTES - 1}`;
+  if (typeof rawRange !== 'string') return defaultRange;
+  const trimmed = rawRange.trim();
+  const match = trimmed.match(SAFE_RANGE_PATTERN);
+  if (!match) return defaultRange;
+
+  const rawStart = match[1];
+  const rawEnd = match[2];
+
+  // Suffix range (e.g. bytes=-65536 for ID3v1 footer tags)
+  if (rawStart === '' && rawEnd !== '') {
+    const suffixLen = Math.max(1, Math.min(Number(rawEnd) || MAX_PROXY_CHUNK_BYTES, MAX_PROXY_CHUNK_BYTES));
+    return `bytes=-${suffixLen}`;
+  }
+
+  const start = Math.max(0, Number(rawStart) || 0);
+  if (rawEnd === '') {
+    // Open-ended range (e.g. Chrome's "bytes=0-"): cap to 1.5 MB chunk so serverless responses never exceed 4.5 MB
+    return `bytes=${start}-${start + MAX_PROXY_CHUNK_BYTES - 1}`;
+  }
+
+  const requestedEnd = Math.max(start, Number(rawEnd) || start);
+  const clampedEnd = Math.min(requestedEnd, start + MAX_PROXY_CHUNK_BYTES - 1);
+  return `bytes=${start}-${clampedEnd}`;
+}
+
 async function proxyDirectDriveAudio(
   req: Request,
   res: Response,
@@ -1048,13 +1077,21 @@ async function proxyDirectDriveAudio(
   upstreamUrl: string,
   isDownload: boolean
 ): Promise<void> {
+  // On Vercel serverless, full MP3 downloads often exceed the 4.5 MB function payload limit;
+  // redirect allowlisted file downloads directly to Google Drive's attachment endpoint.
+  if (isDownload && process.env.VERCEL) {
+    res.redirect(302, upstreamUrl);
+    return;
+  }
+
   const upstreamHeaders: Record<string, string> = {
     'User-Agent': 'Mozilla/5.0',
   };
 
-  const rangeHeader = req.headers.range;
-  if (!isDownload && typeof rangeHeader === 'string' && SAFE_RANGE_PATTERN.test(rangeHeader.trim())) {
-    upstreamHeaders.Range = rangeHeader.trim();
+  if (!isDownload) {
+    upstreamHeaders.Range = buildClampedRangeHeader(
+      typeof req.headers.range === 'string' ? req.headers.range : undefined
+    );
   }
 
   const controller = new AbortController();
@@ -1071,6 +1108,14 @@ async function proxyDirectDriveAudio(
       redirect: 'follow',
       signal: controller.signal,
     });
+
+    if (upstreamResp.status === 416) {
+      res.status(416);
+      const cr = upstreamResp.headers.get('content-range');
+      if (cr) res.setHeader('Content-Range', cr);
+      res.end();
+      return;
+    }
 
     if (!upstreamResp.ok && upstreamResp.status !== 206) {
       res.status(502).json({ error: 'Audio track is temporarily unavailable.' });
@@ -1095,7 +1140,7 @@ async function proxyDirectDriveAudio(
     res.setHeader('Content-Type', contentType);
     res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    if (contentLength) res.setHeader('Content-Length', contentLength);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (contentRange) res.setHeader('Content-Range', contentRange);
 
     if (isDownload) {
@@ -1106,23 +1151,40 @@ async function proxyDirectDriveAudio(
     }
 
     if (req.method === 'HEAD' || !upstreamResp.body) {
+      if (contentLength) res.setHeader('Content-Length', contentLength);
       res.end();
       return;
     }
+
+    // For clamped <= 1.5 MB playback chunks, buffer & send cleanly so serverless functions
+    // (Vercel) always flush exact Content-Length without premature stream termination.
+    if (!isDownload) {
+      const chunk = Buffer.from(await upstreamResp.arrayBuffer());
+      if (res.writableEnded || res.destroyed) return;
+      res.setHeader('Content-Length', String(chunk.length));
+      res.send(chunk);
+      return;
+    }
+
+    if (contentLength) res.setHeader('Content-Length', contentLength);
 
     const nodeStream = Readable.fromWeb(
       upstreamResp.body as unknown as import('node:stream/web').ReadableStream
     );
 
-    nodeStream.on('error', () => {
-      if (!res.headersSent) {
-        res.status(502).end();
-      } else if (!res.writableEnded) {
-        res.end();
-      }
+    await new Promise<void>((resolve) => {
+      nodeStream.on('error', () => {
+        if (!res.headersSent) {
+          res.status(502).end();
+        } else if (!res.writableEnded) {
+          res.end();
+        }
+        resolve();
+      });
+      res.on('finish', resolve);
+      res.on('close', resolve);
+      nodeStream.pipe(res);
     });
-
-    nodeStream.pipe(res);
   } catch (err) {
     if ((err as Error)?.name === 'AbortError' || res.writableEnded) {
       return;
@@ -1142,6 +1204,17 @@ export async function streamBakthiSong(req: Request, res: Response): Promise<voi
   }
 
   const isDownload = req.query.download === '1';
+  const upstreamUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(
+    fileId
+  )}&export=download&confirm=t`;
+
+  // On Vercel Serverless Functions, ffmpeg is unavailable and responses are capped at 4.5 MB:
+  // stream directly in fast 1.5 MB HTTP 206 byte-range chunks for instant playback & seeking.
+  if (process.env.VERCEL) {
+    await proxyDirectDriveAudio(req, res, fileId, upstreamUrl, isDownload);
+    return;
+  }
+
   const cachedPath = getCachedAudioPath(fileId);
 
   // 1. Cached 40kbps file on disk: instant playback + full HTTP 206 byte-range seeking (iOS & Android)
@@ -1153,10 +1226,6 @@ export async function streamBakthiSong(req: Request, res: Response): Promise<voi
   } catch {
     // Fall through to compress
   }
-
-  const upstreamUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(
-    fileId
-  )}&export=download&confirm=t`;
 
   // 2. Compress cleanly to 40kbps seekable MP3 so iOS Safari (Range: bytes=0-1) & Android Chrome play reliably
   const ok = await ensureCompressedAudioFile(fileId, upstreamUrl, cachedPath);
