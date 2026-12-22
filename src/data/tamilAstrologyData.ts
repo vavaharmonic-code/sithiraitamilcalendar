@@ -229,7 +229,7 @@ const TAMIL_MONTH_BOUNDARIES: TamilMonthBoundary[] = [
   { startIso: '2027-05-15', monthTa: 'வைகாசி', monthEn: 'Vaikasi', lagnamTa: 'ரிஷப லக்னம்', lagnamEn: 'Rishaba Lagnam' },
   { startIso: '2027-06-15', monthTa: 'ஆனி', monthEn: 'Aani', lagnamTa: 'மிதுன லக்னம்', lagnamEn: 'Mithuna Lagnam' },
   { startIso: '2027-07-17', monthTa: 'ஆடி', monthEn: 'Aadi', lagnamTa: 'கடக லக்னம்', lagnamEn: 'Kadaka Lagnam' },
-  { startIso: '2027-08-17', monthTa: 'ஆவணி', monthEn: 'Aavani', lagnamTa: 'சிம்ம லக்னம்', lagnamEn: 'Simma Lagnam' },
+  { startIso: '2027-08-18', monthTa: 'ஆவணி', monthEn: 'Aavani', lagnamTa: 'சிம்ம லக்னம்', lagnamEn: 'Simma Lagnam' },
   { startIso: '2027-09-17', monthTa: 'புரட்டாசி', monthEn: 'Purattasi', lagnamTa: 'கன்னி லக்னம்', lagnamEn: 'Kanni Lagnam' },
   { startIso: '2027-10-18', monthTa: 'ஐப்பசி', monthEn: 'Aippasi', lagnamTa: 'துலாம் லக்னம்', lagnamEn: 'Thula Lagnam' },
   { startIso: '2027-11-17', monthTa: 'கார்த்திகை', monthEn: 'Karthigai', lagnamTa: 'விருச்சிக லக்னம்', lagnamEn: 'Vrischika Lagnam' },
@@ -292,7 +292,7 @@ export const VAASTHU_SOLAR_RULES: VaasthuSolarRule[] = [
   { monthEn: 'Aadi', monthTa: 'ஆடி', day: 11, timeTa: 'காலை 07:44 – 08:20', timeEn: '07:44 AM – 08:20 AM' },
   { monthEn: 'Aavani', monthTa: 'ஆவணி', day: 6, timeTa: 'காலை 07:23 – 07:59', timeEn: '07:23 AM – 07:59 AM' },
   { monthEn: 'Aippasi', monthTa: 'ஐப்பசி', day: 11, timeTa: 'காலை 07:44 – 08:20', timeEn: '07:44 AM – 08:20 AM' },
-  { monthEn: 'Karthigai', monthTa: 'கார்த்திகை', day: 8, timeTa: 'காலை 11:29 – மதியம் 12:05', timeEn: '11:29 AM – 12:05 PM' },
+  { monthEn: 'Karthigai', monthTa: 'கார்த்திகை', day: 8, timeTa: 'காலை 11:29 – பகல் 12:05', timeEn: '11:29 AM – 12:05 PM' },
 ];
 
 function addDaysUtcIso(startIso: string, addDays: number): string {
@@ -308,11 +308,11 @@ function buildVaasthuFestivalEntry(isoDate: string, rule: VaasthuSolarRule): Tam
   return {
     id: `${isoDate}-vaasthu-${rule.monthEn.toLowerCase()}`,
     isoDate,
-    titleTa: `வாஸ்து நாள் (${rule.monthTa} ${rule.day})`,
-    titleEn: `Vaasthu Day (${rule.monthEn} ${rule.day})`,
+    titleTa: `வாஸ்து நாள் (${rule.monthTa} ${String(rule.day).padStart(2, '0')})`,
+    titleEn: `Vaasthu Day (${rule.monthEn} ${String(rule.day).padStart(2, '0')})`,
     category: 'vaasthu',
-    descriptionTa: `வாஸ்து பூஜை நேரம்: ${rule.timeTa} · வீடு கட்ட பூமி பூஜை, நிலைவாசல் வைக்க & வாஸ்து வழிபாட்டிற்கு உகந்த நாள்.`,
-    descriptionEn: `Auspicious Vaasthu Pooja Window: ${rule.timeEn} · Ideal for Bhoomi Pooja, laying foundation, and home construction start.`,
+    descriptionTa: `வாஸ்து நல்ல நேரம்: ${rule.timeTa} · வீடு கட்ட பூமி பூஜை, நிலைவாசல் வைக்க & வாஸ்து வழிபாட்டிற்கு உகந்த நாள்.`,
+    descriptionEn: `Vaasthu Nalla Neram: ${rule.timeEn} · Ideal for Bhoomi Pooja, laying foundation, and home construction start.`,
   };
 }
 

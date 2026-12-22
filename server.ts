@@ -44,6 +44,7 @@ import {
   validatePushSubscriptionPayload,
   verifyAdminFirebaseToken,
 } from './src/server/pushService.ts';
+import { runChithiraiAssistant } from './src/server/assistantService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1803,6 +1804,43 @@ Instructions:
       const message = err instanceof Error ? err.message : 'Broadcast failed';
       console.error('[Push Broadcast Error]', message);
       res.status(500).json({ error: 'Failed to broadcast push notification.' });
+    }
+  });
+
+  // Official AI Agent: "சித்திரை உதவியாளர்" (Chithirai Assistant)
+  app.post('/api/assistant/chat', async (req: Request, res: Response) => {
+    try {
+      const result = await runChithiraiAssistant({
+        message: req.body?.message,
+        history: req.body?.history,
+        imageBase64: req.body?.imageBase64,
+        imageMimeType: req.body?.imageMimeType,
+        appLang: req.body?.appLang,
+        currentPanchangamContext: req.body?.currentPanchangamContext,
+        appData: req.body?.appData,
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(result);
+    } catch (err) {
+      const statusCode =
+        (err as { statusCode?: number; status?: number }).statusCode ||
+        (err as { status?: number }).status ||
+        500;
+      const rawMessage = err instanceof Error ? err.message : 'Assistant request failed.';
+      console.error('[Chithirai Assistant Error]', rawMessage);
+
+      let userMessage = rawMessage;
+      if (/PERMISSION_DENIED|API_KEY_INVALID|403/i.test(rawMessage)) {
+        userMessage =
+          'AI service key is missing or invalid. Please check the configured key in Settings > Secrets.';
+      } else if (/RESOURCE_EXHAUSTED|429/i.test(rawMessage)) {
+        userMessage =
+          'AI quota limit reached right now. Please try again shortly.';
+      }
+
+      res.status(statusCode >= 400 && statusCode < 600 ? statusCode : 500).json({
+        error: userMessage,
+      });
     }
   });
 

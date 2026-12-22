@@ -5,12 +5,15 @@ import { motion, MotionConfig } from 'motion/react';
 import { AanmegaThalamView } from './components/AanmegaThalamView';
 import type { BakthiPlaybackSnapshot } from './components/BakthiAudioPlayer';
 import { BakthiPaadalView } from './components/BakthiPaadalView';
+import { ChithiraiAssistantWidget } from './components/ChithiraiAssistantWidget';
 import { CreateJathagamView } from './components/CreateJathagamView';
 import { CreatePanchangamModal } from './components/CreatePanchangamModal';
 import { CurrencyConverterView } from './components/CurrencyConverterView';
 import {
+  DEVELOPER_EMAIL,
   DEVELOPER_PHOTO_DRIVE_FALLBACK,
   DEVELOPER_PHOTO_LOCAL,
+  DEVELOPER_PROJECT_LINKS,
   DeveloperView,
 } from './components/DeveloperView';
 import { DailyPanchangamModal } from './components/DailyPanchangamModal';
@@ -890,11 +893,11 @@ export default function App() {
               },
               {
                 key: 'developer',
-                label: t('உருவாக்குநர்', 'Developer'),
+                label: 'Developer',
                 icon: (
                   <img
                     src={DEVELOPER_PHOTO_LOCAL}
-                    alt={t('உருவாக்குநர்', 'Developer')}
+                    alt="Developer"
                     width={28}
                     height={28}
                     onError={(e) => {
@@ -1297,8 +1300,34 @@ export default function App() {
                 +91 8939285768
               </a>
               <span className="mx-1.5 text-stone-500 dark:text-stone-400">·</span>
-              <span>Karaikal, Puduchchery District, India</span>
+              <span>Karaikal, Puducherry, India</span>
+              <span className="mx-1.5 text-stone-500 dark:text-stone-400">·</span>
+              <a
+                href={`mailto:${DEVELOPER_EMAIL}`}
+                className="font-medium hover:text-[#F59E0B] dark:hover:text-amber-700 transition-colors"
+              >
+                {DEVELOPER_EMAIL}
+              </a>
             </p>
+            <div className="pt-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs">
+              {DEVELOPER_PROJECT_LINKS.map((project, idx) => (
+                <span key={project.href} className="inline-flex items-center gap-2">
+                  {idx > 0 && (
+                    <span className="text-stone-500 dark:text-stone-400" aria-hidden="true">
+                      ·
+                    </span>
+                  )}
+                  <a
+                    href={project.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-[#FCD34D] dark:text-[#6B0F1A] hover:underline transition-colors"
+                  >
+                    {project.label}
+                  </a>
+                </span>
+              ))}
+            </div>
           </div>
 
           <div className="pt-3 border-t border-white/10 dark:border-stone-200 max-w-3xl mx-auto space-y-1.5">
@@ -1466,7 +1495,7 @@ export default function App() {
         }}
       />
 
-      {/* Floating Back-to-Top Button (appears only when scrolled) */}
+      {/* Floating Back-to-Top Button (appears only when scrolled, stacked above Assistant button) */}
       {showBackToTop && (
         <button
           type="button"
@@ -1478,11 +1507,29 @@ export default function App() {
           }
           aria-label={t('மேலே செல்', 'Back to top')}
           title={t('மேலே செல்', 'Back to top')}
-          className="fixed bottom-20 md:bottom-6 right-4 z-30 w-11 h-11 rounded-full bg-gradient-to-b from-[#F59E0B] to-[#D97706] hover:brightness-105 text-white shadow-xl flex items-center justify-center transition-all hover:-translate-y-0.5 active:scale-95 cursor-pointer"
+          className="fixed bottom-36 md:bottom-20 right-4 z-30 w-10 h-10 rounded-full bg-gradient-to-b from-[#F59E0B] to-[#D97706] hover:brightness-105 text-white shadow-xl flex items-center justify-center transition-all hover:-translate-y-0.5 active:scale-95 cursor-pointer"
         >
           <ArrowUp className="w-5 h-5" />
         </button>
       )}
+
+      {/* Official AI Agent: சித்திரை உதவியாளர் (Chithirai Assistant) */}
+      <ChithiraiAssistantWidget
+        activeTab={activeTab}
+        selectedIsoDate={selectedIsoDate}
+        panchangam={panchangam}
+        userRasiId={profile.rasiId}
+        scheduledPlans={scheduledPlans}
+        deviceView={effectiveDeviceView}
+        onNavigateTab={(tab) => {
+          selectTab(tab);
+          window.scrollTo({
+            top: 0,
+            behavior: profile.lowBandwidthMode ? 'auto' : 'smooth',
+          });
+        }}
+        onToast={showToast}
+      />
 
       {/* Toast Notification */}
       {toastMessage && (

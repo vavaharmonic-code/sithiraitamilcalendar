@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Share2, X } from 'lucide-react';
+import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Home, Share2, X } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useShareImage } from '../contexts/ShareImageContext';
 import {
@@ -357,11 +357,26 @@ export const TamilCalendarView: React.FC<TamilCalendarViewProps> = ({
               const isToday = cell.isoDate === todayIso;
               const isSelected = cell.isoDate === selectedIsoDate;
               const isTamilMonthStart = cell.tamilDay === 1;
+              const vaasthuFestival = cell.festivals.find((f) => f.category === 'vaasthu');
+              const isVaasthuDay = Boolean(vaasthuFestival);
+              const nonVaasthuFestival = cell.festivals.find((f) => f.category !== 'vaasthu');
               const hasFestival = cell.festivals.length > 0;
               const planCount = plansCountByDate.get(cell.isoDate) ?? 0;
               const isSunday = idx % 7 === 0;
               const isFilterActive = dayHighlightFilter !== 'all';
               const isHighlightMatch = isFilterActive && matchesHighlightFilter(cell, dayHighlightFilter);
+
+              const cellTitleParts: string[] = [];
+              if (isTamilMonthStart) {
+                cellTitleParts.push(
+                  isEn
+                    ? `${cell.tamilMonthEn} 1 · Tamil Month Start`
+                    : `${cell.tamilMonthTa} 1 · தமிழ் மாதப் பிறப்பு`
+                );
+              }
+              if (vaasthuFestival) {
+                cellTitleParts.push(isEn ? vaasthuFestival.titleEn : vaasthuFestival.titleTa);
+              }
 
               return (
                 <button
@@ -369,13 +384,7 @@ export const TamilCalendarView: React.FC<TamilCalendarViewProps> = ({
                   type="button"
                   onClick={() => handleDateSelect(cell.isoDate)}
                   aria-current={isToday ? 'date' : undefined}
-                  title={
-                    isTamilMonthStart
-                      ? isEn
-                        ? `${cell.tamilMonthEn} 1 · Tamil Month Start`
-                        : `${cell.tamilMonthTa} 1 · தமிழ் மாதப் பிறப்பு`
-                      : undefined
-                  }
+                  title={cellTitleParts.length > 0 ? cellTitleParts.join(' · ') : undefined}
                   className={`${
                     isAndroidPhone
                       ? 'min-h-[48px] items-center justify-center p-1 relative'
@@ -390,16 +399,36 @@ export const TamilCalendarView: React.FC<TamilCalendarViewProps> = ({
                       : 'bg-[#24201C] hover:bg-[#2E2823] dark:bg-[#F3F1ED] dark:hover:bg-amber-50/90 shadow-sm'
                   } ${isFilterActive && !isHighlightMatch && !isSelected && !isToday ? 'opacity-40' : ''}`}
                 >
-                  {isTamilMonthStart && (
-                    <span
-                      aria-label={
-                        isEn ? `${cell.tamilMonthEn} Day 1` : `${cell.tamilMonthTa} 1-ம் தேதி`
-                      }
-                      className={`absolute top-0.5 left-1 text-[9px] sm:text-[10px] leading-none font-bold pointer-events-none ${
-                        isToday ? 'text-white' : 'text-[#F59E0B] dark:text-amber-600'
-                      }`}
-                    >
-                      ★
+                  {(isTamilMonthStart || isVaasthuDay) && (
+                    <span className="absolute top-0.5 left-1 flex items-center gap-0.5 pointer-events-none">
+                      {isTamilMonthStart && (
+                        <span
+                          aria-label={
+                            isEn ? `${cell.tamilMonthEn} Day 1` : `${cell.tamilMonthTa} 1-ம் தேதி`
+                          }
+                          className={`text-[9px] sm:text-[10px] leading-none font-bold ${
+                            isToday ? 'text-white' : 'text-[#F59E0B] dark:text-amber-600'
+                          }`}
+                        >
+                          ★
+                        </span>
+                      )}
+                      {isVaasthuDay && (
+                        <span
+                          aria-label={
+                            vaasthuFestival
+                              ? isEn
+                                ? vaasthuFestival.titleEn
+                                : vaasthuFestival.titleTa
+                              : t('வாஸ்து நாள்', 'Vaasthu Day')
+                          }
+                          className={`inline-flex items-center justify-center ${
+                            isToday ? 'text-white' : 'text-sky-400 dark:text-sky-600'
+                          }`}
+                        >
+                          <Home className="w-2.5 h-2.5 sm:w-3 sm:h-3" strokeWidth={2.5} />
+                        </span>
+                      )}
                     </span>
                   )}
                   {planCount > 0 && (
@@ -478,6 +507,23 @@ export const TamilCalendarView: React.FC<TamilCalendarViewProps> = ({
                         >
                           {isEn ? `● Plan (${planCount})` : `● திட்டம் (${planCount})`}
                         </div>
+                      ) : nonVaasthuFestival ? (
+                        <div
+                          className={`text-[10px] font-semibold truncate ${
+                            isToday ? 'text-white font-bold' : 'text-[#F59E0B] dark:text-amber-700'
+                          }`}
+                        >
+                          ★ {isEn ? nonVaasthuFestival.titleEn : nonVaasthuFestival.titleTa}
+                        </div>
+                      ) : vaasthuFestival ? (
+                        <div
+                          className={`text-[10px] font-semibold truncate flex items-center gap-1 ${
+                            isToday ? 'text-white font-bold' : 'text-sky-400 dark:text-sky-700'
+                          }`}
+                        >
+                          <Home className="w-2.5 h-2.5 shrink-0" strokeWidth={2.5} />
+                          <span className="truncate">{t('வாஸ்து நாள்', 'Vaasthu Day')}</span>
+                        </div>
                       ) : hasFestival ? (
                         <div
                           className={`text-[10px] font-semibold truncate ${
@@ -523,6 +569,10 @@ export const TamilCalendarView: React.FC<TamilCalendarViewProps> = ({
               <span className="inline-flex items-center gap-1.5">
                 <span className="text-[#F59E0B] dark:text-amber-600 font-bold leading-none">★</span>
                 <span>{t('தமிழ் மாதப் பிறப்பு (1-ம் தேதி)', 'Tamil Month Start (Day 1)')}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Home className="w-3 h-3 text-sky-400 dark:text-sky-600 shrink-0" strokeWidth={2.5} />
+                <span>{t('வாஸ்து நாள்', 'Vaasthu Day')}</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 dark:bg-emerald-600 inline-block" />
@@ -578,6 +628,12 @@ export const TamilCalendarView: React.FC<TamilCalendarViewProps> = ({
               {selectedPanchangam.isAuspiciousMuhurtham && (
                 <p className="text-xs font-semibold text-emerald-400 dark:text-emerald-700 mt-1">
                   ★ {t('சுப முகூர்த்த தினம்', 'Subha Muhurtham Day')}
+                </p>
+              )}
+              {selectedPanchangam.festivals.some((f) => f.category === 'vaasthu') && (
+                <p className="text-xs font-semibold text-sky-400 dark:text-sky-700 mt-1 inline-flex items-center gap-1">
+                  <Home className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+                  <span>{t('வாஸ்து நாள்', 'Vaasthu Day')}</span>
                 </p>
               )}
             </div>
@@ -919,8 +975,11 @@ export const TamilCalendarView: React.FC<TamilCalendarViewProps> = ({
                             {isEn ? festDay.weekdayEn : festDay.weekdayTa}
                           </span>
                         </div>
-                        <div className="text-sm font-bold text-[#F59E0B] dark:text-amber-700">
-                          {isEn ? fest.titleEn : fest.titleTa}
+                        <div className="text-sm font-bold text-[#F59E0B] dark:text-amber-700 flex items-center gap-1.5">
+                          {fest.category === 'vaasthu' && (
+                            <Home className="w-3.5 h-3.5 text-sky-400 dark:text-sky-600 shrink-0" strokeWidth={2.5} />
+                          )}
+                          <span>{isEn ? fest.titleEn : fest.titleTa}</span>
                         </div>
                         <p className="text-xs leading-relaxed text-[#DCD4CA] dark:text-stone-700">
                           {isEn ? fest.descriptionEn : fest.descriptionTa}
